@@ -94,5 +94,20 @@ C# ホスト : Bridge.cs → TcpSessionManager.cs (TcpClient) → 測定器
 powershell -ExecutionPolicy Bypass -File tests\run-smoke.ps1
 ```
 
+## リリース
+
+self-contained (win-x64) の zip を作り、その中のバイナリでスモークテストを実行します。
+`-Publish` を付けると、現在のコミットにタグ `v<Version>` を付けて GitHub Release を作成します
+(未コミットの変更がある・タグが既にある・HEAD が push されていない場合は中止します)。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0            # ビルドとテストのみ
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0 -Publish   # リリースまで
+```
+
+成果物は `artifacts\release\` に出力されます。リリースノートは `tools\release-notes.md` から生成します。
+
+## 開発モード
+
 `SCPIIDE_CDP_PORT` 環境変数を設定すると、DevTools Protocol のポートを開いた開発モードで起動します
 (`tools/dev/cdp-eval.ps1` で式評価やスクリーンショットが可能)。開発モードは通常とは別のプロファイルを使います。
