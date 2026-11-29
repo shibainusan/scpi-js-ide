@@ -2,5 +2,6 @@
   { "file": "idn.js", "title": "接続して *IDN? を読む" },
   { "file": "sweep.js", "title": "周波数スイープ (関数・ステップイン)" },
   { "file": "waveform.js", "title": "バイナリ波形取得 (IEEE 488.2 ブロック)" },
-  { "file": "errors.js", "title": "エラー処理 (SYST:ERR? / 例外)" }
+  { "file": "errors.js", "title": "エラー処理 (SYST:ERR? / 例外)" },
+  { "file": "gpib.js", "title": "GPIB 接続 (VISA)" }
 ]

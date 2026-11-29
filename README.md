@@ -1,6 +1,6 @@
 # SCPI.js IDE
 
-JavaScript で SCPI コマンドを送受信し、TCP (raw socket, 通常 port 5025) で接続した測定器をリモート制御する IDE です。
+JavaScript で SCPI コマンドを送受信し、TCP (raw socket, 通常 port 5025) や GPIB (VISA 経由) で接続した測定器をリモート制御する IDE です。
 Node.js は使いません。C# (.NET 10, WinForms) + WebView2 のデスクトップアプリで、エディタは Monaco です。
 
 - ブレークポイント (F9 / ガターをクリック)、ステップオーバー / イン / アウト、一時停止、停止
@@ -12,6 +12,7 @@ Node.js は使いません。C# (.NET 10, WinForms) + WebView2 のデスクト�
 
 - .NET SDK 10
 - Microsoft Edge WebView2 Runtime (Windows 11 には標準で入っています)
+- GPIB / USB-TMC / シリアルを使う場合: NI-VISA または Keysight IO Libraries Suite (visa64.dll)
 
 ## ビルドと起動
 
@@ -34,7 +35,9 @@ dotnet run --project tools\FakeInstrument
 スクリプトはワーカースレッドで **同期的に** 実行されます。`await` は不要です (書いても動きます)。
 
 ```js
-const inst = scpi.open("192.168.0.10", 5025, { timeout: 5000 });  // terminator: "\n" も指定可
+const inst = scpi.open("192.168.0.10", 5025, { timeout: 5000 });  // TCP。terminator: "\n" も指定可
+const dmm  = scpi.open("GPIB0::22::INSTR", { timeout: 5000 });     // VISA リソース (GPIB / USB / シリアル)
+scpi.find("GPIB?*INSTR");                    // VISA リソースを検索 → string[]
 inst.write("*RST");
 const idn = inst.query("*IDN?");             // 文字列 1 行
 const v   = inst.queryNumber("MEAS:VOLT?");  // 数値
@@ -44,11 +47,20 @@ const wav = inst.queryBinary("CURV?", "float32", true); // → Float32Array (リ
 inst.opc();                                  // *OPC? で完了待ち
 inst.errors();                               // SYST:ERR? を空になるまで読む → string[]
 inst.checkErrors();                          // エラーがあれば ScpiError を投げる
-inst.clear();                                // 未読データを捨てる
+inst.clear();                                // 未読データを捨てる (VISA ではデバイスクリア)
 inst.close();                                // 終了・停止時には自動で閉じられます
 
 print("値:", v); warn("注意"); sleep(100);   // console.log も出力パネルへ
 ```
+
+### GPIB (VISA) 接続
+
+`scpi.open` の第 1 引数に `::` を含む VISA リソース名を渡すと、VISA ライブラリ (visa64.dll / visa32.dll) 経由で開きます。
+GPIB のほか `USB0::0x0957::0x1796::MY123::INSTR` (USB-TMC)、`ASRL3::INSTR` (シリアル)、
+`TCPIP0::192.168.0.10::inst0::INSTR` (VXI-11) なども同じ API で使えます。
+SCPI コンソールでも、接続先に VISA リソース名を入力するか「検索」ボタンで選んで接続できます。
+
+GPIB では応答の終わりを EOI で判定するので、LF を付けない測定器も 1 行の応答として読めます。
 
 ## キー操作
 
@@ -70,7 +82,8 @@ WebView2 (https://app.local/)
   Worker      : debugger/worker.js がユーザースクリプトを同期実行
                 └ 一時停止・SCPI 応答待ち・sleep は SharedArrayBuffer 上の Atomics.wait でブロック
         ↕ postMessage (JSON)
-C# ホスト : Bridge.cs → TcpSessionManager.cs (TcpClient) → 測定器
+C# ホスト : Bridge.cs → SessionManager.cs ┬ TcpSession  (TcpClient)        → 測定器
+                                          └ VisaSession (visa64.dll P/Invoke) → GPIB / USB / シリアル
 ```
 
 - `debugger/instrument.js` が acorn でスクリプトを解析し、各文の前にフック
@@ -89,6 +102,8 @@ C# ホスト : Bridge.cs → TcpSessionManager.cs (TcpClient) → 測定器
 ## テスト
 
 疑似測定器と IDE を起動し、ページ内で E2E テスト (`tests/smoke.js`) を実行します。
+GPIB のテストには、疑似測定器へ中継するテスト用 VISA ライブラリ `tools/FakeVisa` (NativeAOT でビルド。Visual Studio の C++ ビルドツールが必要) を使います。
+ビルドできない環境では GPIB のテストは省略されます。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests\run-smoke.ps1

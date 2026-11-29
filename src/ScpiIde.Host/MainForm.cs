@@ -24,7 +24,7 @@ public sealed class MainForm : Form
     };
 
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
-    private readonly TcpSessionManager _tcp = new();
+    private readonly SessionManager _io = new();
     private readonly string _wwwroot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
     private Bridge? _bridge;
 
@@ -36,7 +36,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(_web);
         Load += async (_, _) => await InitAsync();
-        FormClosed += (_, _) => _tcp.CloseAll();
+        FormClosed += (_, _) => _io.CloseAll();
     }
 
     private async Task InitAsync()
@@ -69,7 +69,7 @@ public sealed class MainForm : Form
             core.Settings.AreDevToolsEnabled = true;
             core.DocumentTitleChanged += (_, _) => Text = core.DocumentTitle;
 
-            _bridge = new Bridge(core, _tcp, this);
+            _bridge = new Bridge(core, _io, this);
             core.Navigate(Origin + "/index.html");
         }
         catch (Exception ex)

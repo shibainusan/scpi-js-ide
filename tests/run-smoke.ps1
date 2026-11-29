@@ -18,8 +18,22 @@ if (-not $IdeExe -or -not $FakeExe) {
     if (-not $FakeExe) { $FakeExe = 'tools\FakeInstrument\bin\Debug\net10.0\FakeInstrument.exe' }
 }
 
+# Test-only fake VISA library for the GPIB tests (NativeAOT: needs the VS C++ build tools).
+# Rebuilt only when its source changed; if it cannot be built, smoke.js skips the GPIB tests.
+$fakeVisa = Join-Path $root 'tools\FakeVisa\bin\native\FakeVisa.dll'
+$fakeVisaSrc = Join-Path $root 'tools\FakeVisa\FakeVisa.cs'
+if (-not (Test-Path $fakeVisa) -or (Get-Item $fakeVisaSrc).LastWriteTime -gt (Get-Item $fakeVisa).LastWriteTime) {
+    $vsInstaller = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"   # vswhere.exe, used by the AOT linker setup
+    $savedPath = $env:PATH
+    $env:PATH = "$vsInstaller;$env:PATH"
+    dotnet publish tools\FakeVisa\FakeVisa.csproj -c Release -r win-x64 -o (Split-Path $fakeVisa) -nologo -v q | Out-Null
+    $env:PATH = $savedPath
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'FakeVisa could not be built; GPIB tests will be skipped.' }
+}
+
 $fake = Start-Process -FilePath $FakeExe -WindowStyle Hidden -PassThru
 $env:SCPIIDE_CDP_PORT = "$Port"
+if (Test-Path $fakeVisa) { $env:SCPIIDE_VISA_DLL = $fakeVisa }
 $ide = Start-Process -FilePath $IdeExe -PassThru
 try {
     $ready = $false
@@ -37,6 +51,7 @@ try {
 }
 finally {
     Remove-Item Env:SCPIIDE_CDP_PORT -ErrorAction SilentlyContinue
+    Remove-Item Env:SCPIIDE_VISA_DLL -ErrorAction SilentlyContinue
     Stop-Process -Id $ide.Id -ErrorAction SilentlyContinue
     Stop-Process -Id $fake.Id -ErrorAction SilentlyContinue
 }

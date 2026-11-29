@@ -94,23 +94,23 @@ class ScpiError extends Error {
 class Instrument {
   constructor(info, opts) {
     this.handle = info.handle;
-    this.host = info.host;
-    this.port = info.port;
+    this.name = info.name;   // "host:port" or VISA resource string
+    this.kind = info.kind;   // 'tcp' | 'visa'
     this.timeout = opts.timeout ?? 5000;
     this.terminator = opts.terminator ?? '\n';
     this.closed = false;
   }
-  __describe() { return `Instrument(${this.host}:${this.port}${this.closed ? ', closed' : ''})`; }
+  __describe() { return `Instrument(${this.name}${this.closed ? ', closed' : ''})`; }
   _call(op, args) {
-    if (this.closed) throw new Error(`${this.host}:${this.port} は既に閉じられています`);
+    if (this.closed) throw new Error(`${this.name} は既に閉じられています`);
     return rpc(op, Object.assign({ handle: this.handle, timeout: this.timeout }, args));
   }
   /** Send a command (terminator appended). */
-  write(cmd) { this._call('tcp.write', { data: String(cmd) + this.terminator }); }
+  write(cmd) { this._call('io.write', { data: String(cmd) + this.terminator }); }
   /** Read one response line. */
-  read() { return this._call('tcp.read', {}); }
+  read() { return this._call('io.read', {}); }
   /** Send a command and read one response line. */
-  query(cmd) { return this._call('tcp.query', { data: String(cmd) + this.terminator }); }
+  query(cmd) { return this._call('io.query', { data: String(cmd) + this.terminator }); }
   queryNumber(cmd) {
     const s = this.query(cmd);
     const v = Number(s.trim());
@@ -128,7 +128,7 @@ class Instrument {
   }
   /** IEEE 488.2 binary block as Uint8Array. */
   queryBlock(cmd) {
-    const b64 = this._call('tcp.queryBlock', { data: cmd == null ? null : String(cmd) + this.terminator });
+    const b64 = this._call('io.queryBlock', { data: cmd == null ? null : String(cmd) + this.terminator });
     return self.ScpiIde.base64ToBytes(b64);
   }
   /** IEEE 488.2 binary block converted to a typed array. */
@@ -162,11 +162,11 @@ class Instrument {
     if (list.length) throw new ScpiError(`測定器エラー:\n  ${list.join('\n  ')}`, list);
   }
   /** Discard unread input. */
-  clear() { return this._call('tcp.clear', {}); }
+  clear() { return this._call('io.clear', {}); }
   close() {
     if (this.closed) return;
     this.closed = true;
-    rpc('tcp.close', { handle: this.handle });
+    rpc('io.close', { handle: this.handle });
   }
 }
 
@@ -176,11 +176,19 @@ function emit(kind, args) {
 
 const api = {
   scpi: {
-    /** Open a raw-socket connection (SCPI over TCP, default port 5025). */
-    open(hostName, port = 5025, opts = {}) {
-      const info = rpc('tcp.connect', { host: String(hostName), port: Number(port), timeout: opts.timeout ?? 5000 });
+    /**
+     * Open an instrument.
+     *   scpi.open("192.168.0.10", 5025, opts)   raw TCP socket (SCPI over TCP)
+     *   scpi.open("GPIB0::22::INSTR", opts)     VISA resource (GPIB, USB-TMC, serial, VXI-11 ...)
+     */
+    open(address, port = 5025, opts = {}) {
+      if (port !== null && typeof port === 'object') { opts = port; port = 5025; }
+      opts = opts || {};
+      const info = rpc('io.connect', { address: String(address), port: Number(port), timeout: opts.timeout ?? 5000 });
       return new Instrument(info, opts);
     },
+    /** List VISA resources, e.g. scpi.find("GPIB?*INSTR"). Requires NI-VISA / Keysight VISA. */
+    find(expr = '?*INSTR') { return rpc('visa.find', { expr: String(expr) }); },
     ScpiError,
     Instrument,
   },

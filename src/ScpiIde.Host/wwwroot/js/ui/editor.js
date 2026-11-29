@@ -6,8 +6,10 @@
   const API_TYPES = `
 /** IEEE 488.2 / SCPI 測定器への raw socket 接続 */
 declare class Instrument {
-  readonly host: string;
-  readonly port: number;
+  /** 接続先 ("host:port" または VISA リソース名) */
+  readonly name: string;
+  /** 接続方式 */
+  readonly kind: 'tcp' | 'visa';
   /** I/O タイムアウト (ms)。既定 5000 */
   timeout: number;
   /** 送信時に付加する終端文字。既定 "\\n" */
@@ -33,7 +35,7 @@ declare class Instrument {
   errors(max?: number): string[];
   /** エラーキューが空でなければ ScpiError を投げる */
   checkErrors(): void;
-  /** 未読の受信データを捨てる */
+  /** 未読の受信データを捨てる (VISA 接続ではデバイスクリア) */
   clear(): number;
   /** 接続を閉じる (スクリプト終了時にも自動で閉じられます) */
   close(): void;
@@ -42,6 +44,10 @@ declare class ScpiError extends Error { errors: string[]; }
 declare const scpi: {
   /** 測定器に TCP 接続する (既定ポート 5025) */
   open(host: string, port?: number, opts?: { timeout?: number; terminator?: string }): Instrument;
+  /** VISA リソースを開く (GPIB / USB-TMC / シリアルなど)。例: scpi.open("GPIB0::22::INSTR") */
+  open(resource: string, opts?: { timeout?: number; terminator?: string }): Instrument;
+  /** VISA リソースを検索する。例: scpi.find("GPIB?*INSTR") */
+  find(expr?: string): string[];
   ScpiError: typeof ScpiError;
 };
 /** 出力パネルに表示する */

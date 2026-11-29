@@ -80,6 +80,46 @@
     load('const a = ;\n');
     app.command('run'); await wait(100);
     check('syntax error reported', out().includes('構文エラー') && !app.session, out());
+
+    // GPIB via VISA (only when the IDE was started with the test FakeVisa.dll)
+    const visa = await host.call('visa.info', {});
+    if (visa.available && /FakeVisa/i.test(visa.library || '')) {
+      load([
+        'print("find:", scpi.find("GPIB?*INSTR"));',
+        'const g = scpi.open("GPIB0::22::INSTR", { timeout: 3000 });',
+        'print("kind:", g.kind, g.name);',
+        'print("idn:", g.query("*IDN?"));',
+        'g.write("VOLT 2.5;OUTP ON");',
+        'print("volt:", Math.abs(g.queryNumber("MEAS:VOLT?") - 2.5) < 0.01);',
+        'const w = g.queryBinary("CURV?", "float32", true);',
+        'print("wave:", w.length, Math.max(...w).toFixed(4));',
+        'print("after block:", g.query("*OPC?"));',
+        'print("errors:", g.errors().length);',
+        'g.clear();',
+        'print("after clear:", g.query("*IDN?").startsWith("FAKE"));',
+      ].join('\n'));
+      app.command('run'); await ended();
+      const o = out();
+      check('GPIB: find resources', /find: .*\["GPIB0::22::INSTR"\]/.test(o), o);
+      check('GPIB: open via VISA', o.includes('kind: visa GPIB0::22::INSTR'), o);
+      check('GPIB: query (EOI-terminated line)', /idn: .*SCPI-SIM/.test(o), o);
+      check('GPIB: queryNumber', o.includes('volt: true'), o);
+      check('GPIB: binary block over multiple reads', o.includes('wave: 1000 2.5000'), o);
+      check('GPIB: next query after block', o.includes('after block: 1'), o);
+      check('GPIB: clear + query', o.includes('after clear: true'), o);
+
+      // Console with a VISA resource
+      document.getElementById('conHost').value = 'GPIB0::22::INSTR';
+      const con = app.console;
+      await con.connect();
+      const r = await host.call('io.query', con.args({ data: '*IDN?\n' }));
+      check('GPIB: console connect + query', con.handle && r.includes('SCPI-SIM') && document.getElementById('conPort').disabled, r);
+      await con.disconnect();
+      document.getElementById('conHost').value = '127.0.0.1';
+      con.updatePort();
+    } else {
+      results.push('SKIP  GPIB tests (FakeVisa not loaded)');
+    }
   } catch (e) {
     results.push('FAIL  exception in test: ' + e.stack);
     if (app.session) { app.session.stop(); await ended(); }

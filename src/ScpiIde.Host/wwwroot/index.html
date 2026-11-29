@@ -60,8 +60,11 @@
         </div>
         <div class="tab-body" id="tab-console">
           <div class="console-bar">
-            <input id="conHost" placeholder="IP アドレス / ホスト名" value="127.0.0.1">
-            <input id="conPort" type="number" value="5025" min="1" max="65535">
+            <input id="conHost" list="conResources" placeholder="IP アドレス / ホスト名 / VISA リソース (GPIB0::22::INSTR)" value="127.0.0.1"
+                   title="IP アドレスなら TCP、'::' を含むなら VISA リソースとして接続します">
+            <datalist id="conResources"></datalist>
+            <input id="conPort" type="number" value="5025" min="1" max="65535" title="TCP ポート">
+            <button id="conFind" title="VISA リソースを検索 (GPIB / USB など)">検索</button>
             <input id="conTimeout" type="number" value="5000" min="100" step="100" title="タイムアウト (ms)">
             <button id="conConnect">接続</button>
             <span id="conState">未接続</span>

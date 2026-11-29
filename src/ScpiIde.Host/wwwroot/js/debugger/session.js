@@ -181,11 +181,11 @@
       let reply;
       try {
         const result = await host.call(op, args);
-        if (op === 'tcp.connect' && result) {
-          if (this.state === 'ended') { host.call('tcp.close', { handle: result.handle }).catch(() => {}); return; }
+        if (op === 'io.connect' && result) {
+          if (this.state === 'ended') { host.call('io.close', { handle: result.handle }).catch(() => {}); return; }
           this.handles.add(result.handle);
         }
-        if (op === 'tcp.close') this.handles.delete(args.handle);
+        if (op === 'io.close') this.handles.delete(args.handle);
         reply = { ok: true, result };
       } catch (e) {
         reply = { ok: false, error: e.message, name: e.name };
@@ -202,7 +202,7 @@
       this._commandInFlight = null;
       try { this.worker.terminate(); } catch { /* ignore */ }
       // Close every connection the script left open.
-      for (const h of this.handles) await host.call('tcp.close', { handle: h }).catch(() => {});
+      for (const h of this.handles) await host.call('io.close', { handle: h }).catch(() => {});
       this.handles.clear();
       this.handlers.ended(info);
     }

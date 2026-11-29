@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test-only fake VISA library (native DLL via NativeAOT).
+    Build: dotnet publish tools\FakeVisa -c Release -r win-x64 -o <dir>
+    Then start the IDE with SCPIIDE_VISA_DLL=<dir>\FakeVisa.dll.
+    Requires the Visual Studio C++ build tools (NativeAOT linker).
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+</Project>

@@ -7,7 +7,7 @@ namespace ScpiIde.Host;
 
 /// <summary>
 /// JSON-RPC-like bridge between the page and the host.
-/// Page → host : {"id": 1, "op": "tcp.query", "args": {...}}
+/// Page → host : {"id": 1, "op": "io.query", "args": {...}}
 /// Host → page : {"id": 1, "ok": true, "result": ...} | {"id": 1, "ok": false, "error": "..."}
 /// Host → page (push): {"event": "io", ...}
 /// </summary>
@@ -16,18 +16,18 @@ public sealed class Bridge
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private readonly CoreWebView2 _core;
-    private readonly TcpSessionManager _tcp;
+    private readonly SessionManager _io;
     private readonly Control _ui;
     private readonly FileService _files;
 
-    public Bridge(CoreWebView2 core, TcpSessionManager tcp, Form owner)
+    public Bridge(CoreWebView2 core, SessionManager io, Form owner)
     {
         _core = core;
-        _tcp = tcp;
+        _io = io;
         _ui = owner;
         _files = new FileService(owner);
         _core.WebMessageReceived += OnMessage;
-        _tcp.IoLogged += (handle, dir, text, bytes, ms) =>
+        _io.IoLogged += (handle, dir, text, bytes, ms) =>
             Post(new { @event = "io", handle, dir, text, bytes, ms, time = DateTime.Now.ToString("HH:mm:ss.fff") });
     }
 
@@ -49,7 +49,7 @@ public sealed class Bridge
         catch (Exception ex)
         {
             var h = args["handle"]?.GetValue<int>() ?? 0;
-            if (op.StartsWith("tcp.")) _tcp.LogError(h, $"{op}: {ex.Message}");
+            if (op.StartsWith("io.")) _io.LogError(h, $"{op}: {ex.Message}");
             Post(new { id, ok = false, error = ex.Message, kind = ex.GetType().Name });
         }
     }
@@ -63,27 +63,33 @@ public sealed class Bridge
 
         switch (op)
         {
-            case "tcp.connect":
-                return await _tcp.ConnectAsync(Str("host"), a["port"]?.GetValue<int>() ?? 5025, Timeout());
-            case "tcp.write":
-                await _tcp.WriteAsync(Handle(), Str("data"), Timeout());
+            case "io.connect":
+                return await _io.ConnectAsync(Str("address"), a["port"]?.GetValue<int>() ?? 5025, Timeout());
+            case "io.write":
+                await _io.WriteAsync(Handle(), Str("data"), Timeout());
                 return null;
-            case "tcp.read":
-                return await _tcp.ReadLineAsync(Handle(), Timeout());
-            case "tcp.query":
-                return await _tcp.QueryAsync(Handle(), Str("data"), Timeout());
-            case "tcp.queryBlock":
-                return await _tcp.QueryBlockAsync(Handle(), OptStr("data"), Timeout());
-            case "tcp.clear":
-                return await _tcp.ClearAsync(Handle());
-            case "tcp.close":
-                _tcp.Close(Handle());
+            case "io.read":
+                return await _io.ReadLineAsync(Handle(), Timeout());
+            case "io.query":
+                return await _io.QueryAsync(Handle(), Str("data"), Timeout());
+            case "io.queryBlock":
+                return await _io.QueryBlockAsync(Handle(), OptStr("data"), Timeout());
+            case "io.clear":
+                return await _io.ClearAsync(Handle());
+            case "io.close":
+                _io.Close(Handle());
                 return null;
-            case "tcp.closeAll":
-                _tcp.CloseAll();
+            case "io.closeAll":
+                _io.CloseAll();
                 return null;
-            case "tcp.list":
-                return _tcp.List();
+            case "io.list":
+                return _io.List();
+
+            case "visa.info":
+                return await Task.Run(() => new { available = Visa.IsAvailable, library = Visa.LibraryName });
+            case "visa.find":
+                var expr = OptStr("expr") ?? "?*INSTR";
+                return await Task.Run(() => Visa.Find(expr));
 
             case "file.open":
                 return _files.Open(OptStr("filter"));

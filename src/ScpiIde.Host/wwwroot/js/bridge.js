@@ -32,7 +32,7 @@
   const host = {
     available: !!webview,
 
-    /** Calls a host operation, e.g. host.call('tcp.query', {handle, data}). */
+    /** Calls a host operation, e.g. host.call('io.query', {handle, data}). */
     call(op, args) {
       if (!webview) return Promise.reject(new Error('ホスト (ScpiIde.exe) 外で実行されているため TCP は使用できません'));
       const id = nextId++;

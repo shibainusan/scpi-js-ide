@@ -106,7 +106,7 @@ label.check { display: inline-flex; align-items: center; gap: 4px; color: var(--
 /* ---- console ---- */
 .console-bar, .console-input { display: flex; gap: 6px; align-items: center; padding: 4px 8px; background: var(--bg-2); }
 .console-input { border-top: 1px solid var(--border); }
-#conHost { width: 200px; }
+#conHost { width: 280px; }
 #conPort { width: 80px; }
 #conTimeout { width: 80px; }
 #conState { color: var(--fg-dim); }
