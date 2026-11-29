@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>SCPI.js IDE</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="toolbar">
+    <div class="group">
+      <button data-cmd="new" title="新規 (Ctrl+N)">新規</button>
+      <button data-cmd="open" title="開く (Ctrl+O)">開く</button>
+      <button data-cmd="save" title="保存 (Ctrl+S)">保存</button>
+      <button data-cmd="saveAs" title="名前を付けて保存 (Ctrl+Shift+S)">別名保存</button>
+      <select id="samples" title="サンプルを開く">
+        <option value="">サンプル…</option>
+      </select>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button data-cmd="run" class="run" title="実行 (Ctrl+F5) — ブレークポイントを無視">▶ 実行</button>
+      <button data-cmd="debug" class="debug" title="デバッグ開始 / 続行 (F5)">▶ デバッグ</button>
+      <button data-cmd="pause" title="一時停止 (F6)">❚❚</button>
+      <button data-cmd="stepOver" title="ステップオーバー (F10)">⤼ Over</button>
+      <button data-cmd="stepInto" title="ステップイン (F11)">⤓ Into</button>
+      <button data-cmd="stepOut" title="ステップアウト (Shift+F11)">⤒ Out</button>
+      <button data-cmd="stop" class="stop" title="停止 (Shift+F5)">■ 停止</button>
+    </div>
+    <div class="sep"></div>
+    <label class="check" title="例外が発生した場所で停止"><input type="checkbox" id="breakOnException"> 例外で停止</label>
+    <div class="spacer"></div>
+    <span id="fileName">untitled.js</span>
+  </header>
+
+  <div id="banner" hidden></div>
+
+  <main id="main">
+    <section id="center">
+      <div id="editor"></div>
+      <div class="splitter h" data-target="bottom"></div>
+      <section id="bottom">
+        <nav class="tabs">
+          <button class="tab active" data-tab="output">出力</button>
+          <button class="tab" data-tab="scpilog">SCPI ログ</button>
+          <button class="tab" data-tab="console">SCPI コンソール</button>
+          <div class="spacer"></div>
+          <div class="tab-tools" data-for="output"><button id="clearOutput">クリア</button></div>
+          <div class="tab-tools" data-for="scpilog" hidden>
+            <label class="check"><input type="checkbox" id="logAutoScroll" checked> 自動スクロール</label>
+            <button id="saveLog">CSV 保存</button>
+            <button id="clearLog">クリア</button>
+          </div>
+        </nav>
+        <div class="tab-body active" id="tab-output"><div id="output" class="mono"></div></div>
+        <div class="tab-body" id="tab-scpilog">
+          <table id="scpilog" class="mono">
+            <thead><tr><th>時刻</th><th>接続</th><th></th><th>内容</th><th>ms</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="tab-body" id="tab-console">
+          <div class="console-bar">
+            <input id="conHost" placeholder="IP アドレス / ホスト名" value="127.0.0.1">
+            <input id="conPort" type="number" value="5025" min="1" max="65535">
+            <input id="conTimeout" type="number" value="5000" min="100" step="100" title="タイムアウト (ms)">
+            <button id="conConnect">接続</button>
+            <span id="conState">未接続</span>
+          </div>
+          <div id="conOutput" class="mono"></div>
+          <div class="console-input">
+            <span class="prompt">›</span>
+            <input id="conInput" class="mono" placeholder="SCPI コマンド (末尾が ? なら応答を読む / ↑↓ 履歴)" disabled>
+            <button id="conRead" disabled title="1 行読み取り">Read</button>
+          </div>
+        </div>
+      </section>
+    </section>
+    <div class="splitter v" data-target="side"></div>
+    <aside id="side">
+      <section class="pane" id="paneVars">
+        <h3>変数</h3>
+        <div class="pane-body" id="variables"><div class="hint">一時停止中に表示されます</div></div>
+      </section>
+      <section class="pane" id="paneWatch">
+        <h3>ウォッチ</h3>
+        <div class="pane-body">
+          <div id="watches"></div>
+          <input id="watchInput" class="mono" placeholder="+ 式を追加 (Enter)">
+        </div>
+      </section>
+      <section class="pane" id="paneStack">
+        <h3>コールスタック</h3>
+        <div class="pane-body" id="callstack"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="status">
+    <span id="state" class="state-idle">準備完了</span>
+    <span class="spacer"></span>
+    <span id="cursorPos"></span>
+  </footer>
+
+  <!-- acorn/astring are UMD: load them before Monaco's AMD loader defines `define`. -->
+  <script src="lib/acorn.js"></script>
+  <script src="lib/astring.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/debugger/instrument.js"></script>
+  <script src="js/debugger/session.js"></script>
+  <script src="js/ui/panels.js"></script>
+  <script src="js/ui/console.js"></script>
+  <script src="js/ui/editor.js"></script>
+  <script src="js/app.js"></script>
+  <script src="lib/monaco/vs/loader.js"></script>
+  <script>
+    require.config({ paths: { vs: 'lib/monaco/vs' } });
+    require(['vs/editor/editor.main'], () => ScpiIde.app.init());
+  </script>
+</body>
+</html>
