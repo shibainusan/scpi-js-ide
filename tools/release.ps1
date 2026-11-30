@@ -49,7 +49,10 @@ Write-Host "==> Publishing $name"
 if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Invoke-Native 'publish ScpiIde' {
+    # Single file: the .NET runtime, all assemblies and the page (embedded wwwroot.zip) go into ScpiIde.exe.
+    # Native DLLs (WebView2Loader etc.) are extracted to %TEMP%\.net on first start.
     dotnet publish src\ScpiIde.Host\ScpiIde.Host.csproj -c Release -r win-x64 --self-contained true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
         -p:Version=$Version -p:DebugType=none -o $pkg -nologo -v q
 }
 Invoke-Native 'publish FakeInstrument' {
@@ -57,7 +60,12 @@ Invoke-Native 'publish FakeInstrument' {
         -p:PublishSingleFile=true -p:PublishTrimmed=true -p:DebugType=none -p:Version=$Version `
         -o (Join-Path $pkg 'FakeInstrument') -nologo -v q
 }
-if (-not (Test-Path (Join-Path $pkg 'wwwroot\lib\monaco'))) { throw 'wwwroot\lib is missing from the package.' }
+# The page must come from the embedded zip (a loose wwwroot folder would take precedence over it).
+if (Test-Path (Join-Path $pkg 'wwwroot')) { throw 'Unexpected wwwroot folder in the package.' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$embedded = [IO.Compression.ZipFile]::OpenRead((Join-Path $root 'src\ScpiIde.Host\obj\Release\net10.0-windows\win-x64\wwwroot.zip'))
+try { if (-not ($embedded.Entries | Where-Object { $_.FullName -match '^lib[\\/]monaco[\\/]' })) { throw 'Monaco is missing from the embedded wwwroot.zip.' } }
+finally { $embedded.Dispose() }
 Copy-Item README.md (Join-Path $pkg 'README.md')
 
 # --- Smoke tests against the packaged binaries ---

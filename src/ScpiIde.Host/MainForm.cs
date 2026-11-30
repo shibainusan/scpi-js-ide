@@ -25,7 +25,7 @@ public sealed class MainForm : Form
 
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly SessionManager _io = new();
-    private readonly string _wwwroot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
+    private readonly WebContent _content = new();
     private Bridge? _bridge;
 
     public MainForm()
@@ -90,14 +90,13 @@ public sealed class MainForm : Form
 
         var path = Uri.UnescapeDataString(new Uri(uri).AbsolutePath).TrimStart('/');
         if (path.Length == 0) path = "index.html";
-        var full = Path.GetFullPath(Path.Combine(_wwwroot, path));
 
-        if (!full.StartsWith(_wwwroot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+        var data = _content.Read(path);
+        if (data is null)
             return env.CreateWebResourceResponse(null, 404, "Not Found", isolation);
 
-        var ext = full.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase) ? ".d.ts" : Path.GetExtension(full);
+        var ext = path.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase) ? ".d.ts" : Path.GetExtension(path);
         var mime = MimeTypes.GetValueOrDefault(ext, "application/octet-stream");
-        var stream = new MemoryStream(File.ReadAllBytes(full));
-        return env.CreateWebResourceResponse(stream, 200, "OK", isolation + $"Content-Type: {mime}\r\n");
+        return env.CreateWebResourceResponse(new MemoryStream(data), 200, "OK", isolation + $"Content-Type: {mime}\r\n");
     }
 }

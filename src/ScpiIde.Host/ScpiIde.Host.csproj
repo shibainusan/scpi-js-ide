@@ -12,14 +12,34 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- WebView2 package also ships a WPF assembly we don't use; its WindowsBase conflict is harmless. -->
     <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
+    <!-- Only ship Japanese framework resources (English is built in); drops the cs/de/fr/... folders. -->
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <!-- Don't copy the WebView2 API docs (*.xml) into the release. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>
 
+  <!--
+    wwwroot is served from disk when a wwwroot folder sits next to the exe (dev builds, easy editing),
+    otherwise from wwwroot.zip embedded in the assembly (published builds: no loose files).
+  -->
   <ItemGroup>
-    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
+
+  <Target Name="ZipWwwroot" BeforeTargets="BeforeBuild"
+          Inputs="@(Content)" Outputs="$(IntermediateOutputPath)wwwroot.zip">
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)\wwwroot"
+                  DestinationFile="$(IntermediateOutputPath)wwwroot.zip" Overwrite="true" />
+  </Target>
+
+  <Target Name="EmbedWwwroot" AfterTargets="ZipWwwroot" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)wwwroot.zip" LogicalName="wwwroot.zip" WithCulture="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>

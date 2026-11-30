@@ -120,7 +120,10 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0       
 powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0 -Publish   # リリースまで
 ```
 
-成果物は `artifacts\release\` に出力されます。リリースノートは `tools\release-notes.md` から生成します。
+成果物は `artifacts\release\` に出力されます。
+IDE は単一ファイル (`ScpiIde.exe` 1 つ) で発行され、.NET ランタイム・各 DLL・画面ファイル (`wwwroot` を zip にして埋め込み) をすべて含みます。
+ネイティブ DLL (WebView2Loader など) は初回起動時に `%TEMP%\.net\ScpiIde\` へ展開されます。
+開発ビルドでは exe の隣の `wwwroot` フォルダがあればそちらを優先して使います。リリースノートは `tools\release-notes.md` から生成します。
 
 ## 開発モード
 
