@@ -32,6 +32,8 @@
 
   <Target Name="ZipWwwroot" BeforeTargets="BeforeBuild"
           Inputs="@(Content)" Outputs="$(IntermediateOutputPath)wwwroot.zip">
+    <!-- On a clean checkout obj\...\ doesn't exist yet at BeforeBuild time. -->
+    <MakeDir Directories="$(IntermediateOutputPath)" />
     <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)\wwwroot"
                   DestinationFile="$(IntermediateOutputPath)wwwroot.zip" Overwrite="true" />
   </Target>
