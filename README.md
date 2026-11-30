@@ -3,6 +3,8 @@
 JavaScript で SCPI コマンドを送受信し、TCP (raw socket, 通常 port 5025) や GPIB (VISA 経由) で接続した測定器をリモート制御する IDE です。
 Node.js は使いません。C# (.NET 10, WinForms) + WebView2 のデスクトップアプリで、エディタは Monaco です。
 
+![sweep.js をデバッグ中の画面 (measure() にステップインして一時停止)](docs/screenshot.png)
+
 - ブレークポイント (F9 / ガターをクリック)、ステップオーバー / イン / アウト、一時停止、停止
 - 変数・ウォッチ式・コールスタック表示 (停止中はホバーで値も表示)、例外で停止
 - SCPI 通信ログ (時刻・方向・所要時間、CSV 保存)
